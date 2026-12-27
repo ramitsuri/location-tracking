@@ -209,6 +209,14 @@ class BackgroundService : LifecycleService(), KoinComponent {
             tracker.startTracking()
             wifiMonitor.startMonitoring()
             launch {
+                // Connecting to a favorite wifi switches mode to Rest, which may never record a
+                // location. Capture one here so the wifi timeline sees this ssid and can show
+                // when we connected and later disconnected.
+                wifiMonitor.favoriteWifiConnected.collect { wifiInfo ->
+                    tracker.trackSingle(ssid = wifiInfo.ssid, bssid = wifiInfo.bssid)
+                }
+            }
+            launch {
                 combine(
                     settings.getMonitoringMode(),
                     tracker.lastKnownAddressOrLocation,

@@ -225,6 +225,21 @@ class TrackerTest : BaseTest() {
         }
     }
 
+    @Test
+    fun `single location - uses provided ssid and bssid overrides`() = runTest {
+        setup(startTracker = false)
+        locationProvider.locationsFlow.update {
+            location().copy(latitude = 1.0, longitude = -1.0, ssid = null, bssid = null)
+        }
+        tracker.trackSingle(ssid = "Home", bssid = "aa:bb:cc")
+        testScheduler.runCurrent()
+
+        val recorded = locationDao.getAll()
+        assertEquals(1, recorded.size)
+        assertEquals("Home", recorded.first().ssid)
+        assertEquals("aa:bb:cc", recorded.first().bssid)
+    }
+
     private suspend fun TestScope.setup(
         grantPermissions: Boolean = true,
         startTracker: Boolean = true,

@@ -3,12 +3,15 @@ package com.ramitsuri.locationtracking.tracking
 import com.ramitsuri.locationtracking.data.dao.SeenWifiDao
 import com.ramitsuri.locationtracking.log.logI
 import com.ramitsuri.locationtracking.model.MonitoringMode
+import com.ramitsuri.locationtracking.model.WifiInfo
 import com.ramitsuri.locationtracking.settings.Settings
 import com.ramitsuri.locationtracking.tracking.wifi.WifiInfoProvider
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 class WifiMonitor(
@@ -19,6 +22,9 @@ class WifiMonitor(
 ) {
     private var wifiMonitoringModeRuleJob: Job? = null
     private var connectedSsid: String? = null
+
+    private val _favoriteWifiConnected = MutableSharedFlow<WifiInfo>(extraBufferCapacity = 1)
+    val favoriteWifiConnected = _favoriteWifiConnected.asSharedFlow()
 
     @Suppress("KotlinConstantConditions")
     fun startMonitoring() {
@@ -65,12 +71,20 @@ class WifiMonitor(
                     }
                 }
                 connectedTo?.let { seenWifiDao.upsert(it) }
-                onWifiChanged(connectedTo, disconnectedFrom)
+                onWifiChanged(
+                    connectedTo = connectedTo,
+                    connectedToBssid = if (connectedTo != null) wifiInfo.bssid else null,
+                    disconnectedFrom = disconnectedFrom,
+                )
             }
         }
     }
 
-    private fun onWifiChanged(connectedTo: String?, disconnectedFrom: String?) {
+    private fun onWifiChanged(
+        connectedTo: String?,
+        connectedToBssid: String?,
+        disconnectedFrom: String?,
+    ) {
         wifiMonitoringModeRuleJob?.cancel()
         wifiMonitoringModeRuleJob = scope.launch {
             seenWifiDao
@@ -91,6 +105,11 @@ class WifiMonitor(
                     // but go back to rest immediately on connect
                     if (modeToSet == MonitoringMode.Move) {
                         delay(DISCONNECT_MODE_CHANGE_DELAY)
+                    }
+                    if (modeToSet == MonitoringMode.Rest && connectedTo != null) {
+                        _favoriteWifiConnected.emit(
+                            WifiInfo(ssid = connectedTo, bssid = connectedToBssid),
+                        )
                     }
                     modeToSet?.let {
                         logI(TAG) { "Setting mode to $modeToSet" }

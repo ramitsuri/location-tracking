@@ -67,7 +67,7 @@ class Tracker(
         locationCollectionJob?.cancel()
     }
 
-    fun trackSingle() {
+    fun trackSingle(ssid: String? = null, bssid: String? = null) {
         scope.launch {
             if (!permissionChecker.hasPermissions(
                     listOf(
@@ -81,8 +81,8 @@ class Tracker(
             locationProvider.requestSingle()?.let { location ->
                 val wifiInfo = wifiInfoProvider.wifiInfo.value
                 location.copy(
-                    ssid = wifiInfo.ssid,
-                    bssid = wifiInfo.bssid,
+                    ssid = ssid ?: wifiInfo.ssid,
+                    bssid = bssid ?: wifiInfo.bssid,
                     battery = batteryInfoProvider.getLevel(),
                     batteryStatus = batteryInfoProvider.getChargingStatus(),
                     inRegions = listOf(),

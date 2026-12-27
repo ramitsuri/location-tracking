@@ -143,6 +143,32 @@ class WifiMonitorTest : BaseTest() {
         }
     }
 
+    @Test
+    fun `emits favoriteWifiConnected with ssid and bssid when favorite wifi connects`() =
+        runTest {
+            setup()
+            insertFavorite(ssid = "Home")
+
+            wifiMonitor.favoriteWifiConnected.test {
+                wifiInfoProvider.wifiInfo.value = WifiInfo(ssid = "Home", bssid = "aa:bb:cc")
+                assertEquals(WifiInfo(ssid = "Home", bssid = "aa:bb:cc"), awaitItem())
+            }
+        }
+
+    @Test
+    fun `does not emit favoriteWifiConnected for non-favorite wifi or disconnect`() =
+        runTest {
+            setup()
+            insertFavorite(ssid = "Home")
+
+            wifiMonitor.favoriteWifiConnected.test {
+                wifiInfoProvider.wifiInfo.value = WifiInfo(ssid = "CoffeeShop", bssid = "11:22:33")
+                wifiInfoProvider.wifiInfo.value = wifiInfo()
+                testScheduler.advanceTimeBy(20_000)
+                expectNoEvents()
+            }
+        }
+
     private suspend fun insertFavorite(ssid: String) {
         db.seenWifiDao().insert(
             SeenWifi(
