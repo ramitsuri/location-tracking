@@ -116,8 +116,15 @@ class Tracker(
                         ?.let { locationRequest ->
                             locationProvider.requestUpdates(locationRequest)
                                 .mapNotNull { location ->
-                                    if (location.accuracy > MIN_LOCATION_ACCURACY_METERS) {
-                                        logI(TAG) { "Ignoring because inaccurate $location" }
+                                    val maxAccuracy = if (mode == MonitoringMode.Move) {
+                                        MIN_MOVE_LOCATION_ACCURACY_METERS
+                                    } else {
+                                        MIN_LOCATION_ACCURACY_METERS
+                                    }
+                                    if (location.accuracy > maxAccuracy) {
+                                        logI(TAG) {
+                                            "Ignoring because inaccurate ($mode, max=${maxAccuracy}m) $location"
+                                        }
                                         null
                                     } else {
                                         val wifiInfo = wifiInfoProvider.wifiInfo.value
@@ -240,6 +247,7 @@ class Tracker(
     companion object {
         private const val TAG = "Tracker"
         private const val MIN_LOCATION_ACCURACY_METERS = 500
+        private const val MIN_MOVE_LOCATION_ACCURACY_METERS = 100
         private const val MAX_TEMP_REGION_EXIT_ACCURACY_METERS = 100
     }
 }

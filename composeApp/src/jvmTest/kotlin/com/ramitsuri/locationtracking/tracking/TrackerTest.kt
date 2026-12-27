@@ -375,6 +375,51 @@ class TrackerTest : BaseTest() {
         }
     }
 
+    @Test
+    fun `move mode - ignores inaccurate location over 100m`() = runTest {
+        setup(monitoringMode = MonitoringMode.Move)
+
+        tracker.lastKnownAddressOrLocation.test {
+            assertNull(awaitItem())
+
+            locationProvider.locationsFlow.update {
+                location().copy(latitude = 1.0, longitude = 1.0, accuracy = 150)
+            }
+            locationProvider.locationsFlow.update {
+                location().copy(latitude = 2.0, longitude = 2.0, accuracy = 100)
+            }
+
+            assertLocationAndAddressEquals(
+                Tracker.LocationAndAddress(BigDecimal("2"), BigDecimal("2"), null),
+            )
+            val recorded = locationDao.getAll()
+            assertEquals(1, recorded.size)
+            assertEquals(100, recorded.first().accuracy)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `rest mode - allows location between 100m and 500m`() = runTest {
+        setup(monitoringMode = MonitoringMode.Rest)
+
+        tracker.lastKnownAddressOrLocation.test {
+            assertNull(awaitItem())
+
+            locationProvider.locationsFlow.update {
+                location().copy(latitude = 1.0, longitude = 1.0, accuracy = 150)
+            }
+
+            assertLocationAndAddressEquals(
+                Tracker.LocationAndAddress(BigDecimal("1"), BigDecimal("1"), null),
+            )
+            val recorded = locationDao.getAll()
+            assertEquals(1, recorded.size)
+            assertEquals(150, recorded.first().accuracy)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private suspend fun ReceiveTurbine<Tracker.LocationAndAddress?>.assertLocationAndAddressEquals(
         expected: Tracker.LocationAndAddress,
     ) {
